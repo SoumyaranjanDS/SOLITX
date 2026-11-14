@@ -1,7 +1,7 @@
 # ADR-003: Horizontal Scaling Limits and the Universal Scalability Law
 
 ## Status
-Accepted
+Accepted👍🏻
 
 ## Context
 In Days 19–22, SOLITX scaled horizontally from a single Node.js instance to a multi-instance cluster behind NGINX with connection pool budgeting and graceful teardown. Day 23 investigates the scalability ceiling: At what point does adding more web instances stop improving throughput, and what architectural paradigm must be introduced when horizontal scaling plateaus?
