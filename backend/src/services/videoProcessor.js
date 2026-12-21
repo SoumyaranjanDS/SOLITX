@@ -9,7 +9,7 @@ import {
   downloadS3FileToLocal,
   uploadLocalFileToS3,
   buildPublicMediaUrl,
-} from "./s3Service.js";
+} from "./storageService.js";
 
 const execFileAsync = promisify(execFile);
 

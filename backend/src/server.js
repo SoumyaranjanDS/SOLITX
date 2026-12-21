@@ -8,7 +8,7 @@ import { ApiResponse } from "./utils/ApiResponse.js";
 import { AppError } from "./utils/AppError.js";
 import { initSocket } from "./services/socketService.js";
 import { startWorker } from "./worker.js";
-import { configureS3LifecycleRules, cleanupStaleUploadSessions } from "./services/s3Service.js";
+import { configureS3LifecycleRules, cleanupStaleUploadSessions } from "./services/storageService.js";
 
 dotenv.config();
 

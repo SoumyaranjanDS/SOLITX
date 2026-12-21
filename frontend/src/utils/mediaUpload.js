@@ -38,13 +38,11 @@ export async function uploadMediaDirectToS3(file, onProgress, options = {}) {
     entity_type: options.entityType || undefined,
   });
 
-  const { media_id, upload_url } = grantRes.data.data;
+  const { media_id, upload_url, upload_provider, upload_fields } = grantRes.data.data;
 
-  // 3. Upload directly to S3 via PUT with XMLHttpRequest for live progress
+  // 3. Upload directly to storage (Cloudinary FormData POST or S3 presigned PUT)
   await new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("PUT", upload_url, true);
-    xhr.setRequestHeader("Content-Type", file.type);
 
     if (onProgress && xhr.upload) {
       xhr.upload.onprogress = (evt) => {
@@ -60,16 +58,30 @@ export async function uploadMediaDirectToS3(file, onProgress, options = {}) {
         resolve();
       } else {
         reject(
-          new Error(`Direct S3 upload failed with HTTP status ${xhr.status}`),
+          new Error(`Direct upload failed with HTTP status ${xhr.status}`),
         );
       }
     };
 
     xhr.onerror = () => {
-      reject(new Error("Network error communicating directly with AWS S3"));
+      reject(new Error("Network error during direct media upload"));
     };
 
-    xhr.send(file);
+    if (upload_provider === "cloudinary") {
+      const formData = new FormData();
+      if (upload_fields) {
+        Object.entries(upload_fields).forEach(([key, value]) => {
+          formData.append(key, value);
+        });
+      }
+      formData.append("file", file);
+      xhr.open("POST", upload_url, true);
+      xhr.send(formData);
+    } else {
+      xhr.open("PUT", upload_url, true);
+      xhr.setRequestHeader("Content-Type", file.type);
+      xhr.send(file);
+    }
   });
 
   // 4. Confirm upload with backend & enqueue asynchronous Sharp WebP worker

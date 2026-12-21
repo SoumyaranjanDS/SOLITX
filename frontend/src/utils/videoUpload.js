@@ -16,8 +16,11 @@ export const MAX_VIDEO_DURATION_SECONDS = 120.5; // 2 minutes
  */
 async function uploadChunkWithRetry({
   chunk,
-  uploadUrl,
+  partMeta,
   partNumber,
+  startByte,
+  endByte,
+  fileSize,
   onProgress,
   maxRetries = 3,
 }) {
@@ -27,7 +30,6 @@ async function uploadChunkWithRetry({
     try {
       return await new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
-        xhr.open("PUT", uploadUrl, true);
 
         if (xhr.upload && onProgress) {
           xhr.upload.onprogress = (evt) => {
@@ -39,8 +41,17 @@ async function uploadChunkWithRetry({
 
         xhr.onload = () => {
           if (xhr.status >= 200 && xhr.status < 300) {
-            const rawEtag = xhr.getResponseHeader("ETag") || "";
-            resolve(rawEtag.replace(/"/g, ""));
+            if (partMeta.uploadProvider === "cloudinary") {
+              try {
+                const parsed = JSON.parse(xhr.responseText || "{}");
+                resolve(parsed.etag || `cloudinary-part-${partNumber}`);
+              } catch {
+                resolve(`cloudinary-part-${partNumber}`);
+              }
+            } else {
+              const rawEtag = xhr.getResponseHeader("ETag") || "";
+              resolve(rawEtag.replace(/"/g, ""));
+            }
           } else {
             reject(
               new Error(
@@ -52,16 +63,35 @@ async function uploadChunkWithRetry({
 
         xhr.onerror = () => {
           reject(
-            new Error(`Network error uploading part ${partNumber} directly to S3.`)
+            new Error(`Network error uploading part ${partNumber}.`)
           );
         };
 
         xhr.ontimeout = () => {
-          reject(new Error(`Timeout uploading part ${partNumber} to S3.`));
+          reject(new Error(`Timeout uploading part ${partNumber}.`));
         };
 
         xhr.timeout = 60000; // 60s timeout per 5MB chunk
-        xhr.send(chunk);
+
+        if (partMeta.uploadProvider === "cloudinary") {
+          const formData = new FormData();
+          if (partMeta.uploadFields) {
+            Object.entries(partMeta.uploadFields).forEach(([key, value]) => {
+              formData.append(key, value);
+            });
+          }
+          formData.append("file", chunk, `part_${partNumber}.mp4`);
+          xhr.open("POST", partMeta.uploadUrl, true);
+          xhr.setRequestHeader("X-Unique-Upload-Id", partMeta.uniqueUploadId);
+          xhr.setRequestHeader(
+            "Content-Range",
+            `bytes ${startByte}-${endByte - 1}/${fileSize}`
+          );
+          xhr.send(formData);
+        } else {
+          xhr.open("PUT", partMeta.uploadUrl, true);
+          xhr.send(chunk);
+        }
       });
     } catch (err) {
       attempt++;
@@ -172,8 +202,11 @@ export async function uploadVideoDirectToS3(file, onProgress) {
 
       const etag = await uploadChunkWithRetry({
         chunk,
-        uploadUrl: partMeta.uploadUrl,
+        partMeta,
         partNumber,
+        startByte: start,
+        endByte: end,
+        fileSize: file.size,
         onProgress: (loadedBytes) => {
           partProgress[i] = loadedBytes;
           updateOverallProgress();

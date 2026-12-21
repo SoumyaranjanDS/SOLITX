@@ -27,7 +27,7 @@ import {
 import pool from "./config/db.js";
 import redis from "./config/redis.js";
 import sharp from "sharp";
-import { getS3Buffer, putS3Object, buildPublicMediaUrl } from "./services/s3Service.js";
+import { getS3Buffer, putS3Object, buildPublicMediaUrl } from "./services/storageService.js";
 import { processVideoJob } from "./services/videoProcessor.js";
 
 const ACTIVE_QUEUES = ["notifications", "feed_fanout", "media_processing", "video_processing"];

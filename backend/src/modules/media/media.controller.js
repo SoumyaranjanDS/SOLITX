@@ -1,7 +1,7 @@
 import pool from "../../config/db.js";
 import { AppError } from "../../utils/AppError.js";
 import { ApiResponse } from "../../utils/ApiResponse.js";
-import { generatePresignedUploadUrl, buildPublicMediaUrl } from "../../services/s3Service.js";
+import { generatePresignedUploadUrl, buildPublicMediaUrl } from "../../services/storageService.js";
 import { enqueueJob } from "../../queue/jobQueue.js";
 import { HANDLERS } from "../../worker.js";
 
@@ -19,8 +19,15 @@ export const requestUploadUrl = async (req, res, next) => {
       throw new AppError(400, "Field 'mime_type' is required (e.g. 'image/jpeg', 'image/png').");
     }
 
-    // 1. Generate S3 signed upload grant
-    const { uploadUrl, s3Key, bucket, expiresInSeconds } = await generatePresignedUploadUrl({
+    // 1. Generate signed upload grant (S3 or Cloudinary)
+    const {
+      uploadProvider = "s3",
+      uploadUrl,
+      uploadFields = null,
+      s3Key,
+      bucket,
+      expiresInSeconds,
+    } = await generatePresignedUploadUrl({
       userId,
       mimeType: mime_type,
       fileSizeBytes: file_size_bytes,
@@ -42,7 +49,9 @@ export const requestUploadUrl = async (req, res, next) => {
         201,
         {
           media_id: media.id,
+          upload_provider: uploadProvider,
           upload_url: uploadUrl,
+          upload_fields: uploadFields,
           public_url: publicUrl,
           s3_key: s3Key,
           bucket,

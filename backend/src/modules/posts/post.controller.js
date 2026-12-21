@@ -2,7 +2,7 @@ import pool from "../../config/db.js";
 import { AppError } from "../../utils/AppError.js";
 import { ApiResponse } from "../../utils/ApiResponse.js";
 import { createNotification } from "../../services/notificationService.js";
-import { getMediaBaseUrl, cascadeDeleteVideoAssets, deleteS3Object } from "../../services/s3Service.js";
+import { getMediaBaseUrl, cascadeDeleteVideoAssets, deleteS3Object } from "../../services/storageService.js";
 
 const mediaBaseUrl = getMediaBaseUrl();
 
@@ -1089,15 +1089,6 @@ export const recordPostView = async (req, res, next) => {
     if (result.rowCount === 0) {
       throw new AppError(404, "Post not found");
     }
-
-    // Also update attached video's view counter
-    await pool
-      .query(
-        "UPDATE videos SET views_count = COALESCE(views_count, 0) + 1 WHERE post_id = $1;",
-        [id]
-      )
-      .catch(() => {});
-
     return res.status(200).json(
       new ApiResponse(200, { views_count: result.rows[0].views_count }, "Post view recorded")
     );

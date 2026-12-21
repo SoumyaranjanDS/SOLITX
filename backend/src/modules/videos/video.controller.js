@@ -9,7 +9,7 @@ import {
   buildPublicMediaUrl,
   ALLOWED_VIDEO_MIME_TYPES,
   MAX_VIDEO_SIZE_BYTES,
-} from "../../services/s3Service.js";
+} from "../../services/storageService.js";
 import { enqueueJob } from "../../queue/jobQueue.js";
 
 /**
